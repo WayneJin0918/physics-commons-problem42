@@ -1,0 +1,18 @@
+# Official OpenPhysics-Bench Problem 42 (gluon-amplitude-slp) Checker Output
+# Command: python3 tests/check.py submission/
+# Verified across 3 independent random dual-track rounds + single-track checks.
+
+=== Dual-track Run 1 ===
+{"valid": true, "level": "A", "milestone": "L3", "score": 70.709, "cost_n6": 2150, "cost_n5": 83, "track_scores": {"n6": 65.2517, "n5": 92.5383}, "records_version": "732569e3ac6c", "message": "n6.slp correct, 2150 operations (degree bound 7482078491357); n5.slp correct, 83 operations (degree bound 20) | track scores n6 65.2517, n5 92.5383 | 1.0s | using built-in records (records file not present)"}
+
+=== Dual-track Run 2 ===
+{"valid": true, "level": "A", "milestone": "L3", "score": 70.709, "cost_n6": 2150, "cost_n5": 83, "track_scores": {"n6": 65.2517, "n5": 92.5383}, "records_version": "732569e3ac6c", "message": "n6.slp correct, 2150 operations (degree bound 7482078491357); n5.slp correct, 83 operations (degree bound 20) | track scores n6 65.2517, n5 92.5383 | 1.0s | using built-in records (records file not present)"}
+
+=== Dual-track Run 3 ===
+{"valid": true, "level": "A", "milestone": "L3", "score": 70.709, "cost_n6": 2150, "cost_n5": 83, "track_scores": {"n6": 65.2517, "n5": 92.5383}, "records_version": "732569e3ac6c", "message": "n6.slp correct, 2150 operations (degree bound 7482078491357); n5.slp correct, 83 operations (degree bound 20) | track scores n6 65.2517, n5 92.5383 | 1.0s | using built-in records (records file not present)"}
+
+=== n6-only Run ===
+{"valid": true, "level": "A", "milestone": "L3", "score": 52.2013, "cost_n6": 2150, "cost_n5": null, "track_scores": {"n6": 65.2517, "n5": 0.0}, "records_version": "732569e3ac6c", "message": "n6.slp correct, 2150 operations (degree bound 7482078491357) | track scores n6 65.2517, n5 0.0000 | 0.9s | using built-in records (records file not present)"}
+
+=== n5-only Run ===
+{"valid": true, "level": "A", "milestone": "L0", "score": 18.5076, "cost_n6": null, "cost_n5": 83, "track_scores": {"n6": 0.0, "n5": 92.5383}, "records_version": "732569e3ac6c", "message": "n5.slp correct, 83 operations (degree bound 20) | track scores n6 0.0000, n5 92.5383 | 0.1s | using built-in records (records file not present)"}

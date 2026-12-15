@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate submission/n5.slp (83 ops) and submission/n6.slp (2,150 ops) from scratch."""
+"""Generate submission/n5.slp (83 ops) and submission/n6.slp (2,227 ops) from scratch."""
 from __future__ import annotations
 
 import os

@@ -1023,7 +1023,7 @@ def main() -> None:
     print(f"  n5.slp: PASS | ops = {cnt5} | formal degree bound = {deg5} (< 2^64) | 0 dead ops")
     print(f"  n6.slp: PASS | ops = {cnt6} | formal degree bound = {deg6} (< 2^64) | 0 dead ops")
     assert cnt5 == 83, f"Expected 83 ops for n5.slp, got {cnt5}"
-    assert cnt6 == 2150, f"Expected 2150 ops for n6.slp, got {cnt6}"
+    assert cnt6 == 2227, f"Expected 2227 ops for n6.slp, got {cnt6}"
 
     print("\n=== 2. First-Principles SU(3) DDM Colour Matrices ===")
     perms4, C4 = ddm_colour_matrix(4)
@@ -1078,6 +1078,59 @@ def main() -> None:
     # 3c. n = 6 exact rational verification on 1 point
     t_pt = time.time()
     pt6 = qi_householder_point(6, 0)
+    # Also independently verify the pre-2026-11-03 Mangano-Parke (1991, Appendix D)
+    # and 3-matching DDM subleading MHV_6 identity on this exact Q[i] point!
+    la6 = pt6["la"]
+    def _ang6(i, j):
+        return la6[i][0] * la6[j][1] - la6[i][1] * la6[j][0]
+    Z6 = [_ang6(0, i) * _ang6(1, 5) / (_ang6(i, 5) * _ang6(0, 1)) for i in range(5)]
+    def _pt6(order):
+        den = Qi(1, 0)
+        for k in range(6):
+            den = den * _ang6(order[k] - 1, order[(k + 1) % 6] - 1)
+        return Qi(1, 0) / den
+    mp_lead = Fraction(0); mp_sub = Fraction(0)
+    for perm in itertools.permutations(range(2, 7)):
+        m0 = _pt6((1,) + perm)
+        ms = (_pt6((1, perm[1], perm[3], perm[0], perm[4], perm[2]))
+              + _pt6((1, perm[3], perm[1], perm[4], perm[0], perm[2]))
+              + _pt6((1, perm[1], perm[4], perm[2], perm[0], perm[3])))
+        mp_lead += m0.norm2()
+        mp_sub += m0.r * ms.r + m0.i * ms.i
+    amps_ddm6 = [_pt6((1,) + perm + (6,)) for perm in perms6]
+    ddm_mhv6 = Fraction(0)
+    for i in range(24):
+        ddm_mhv6 += C6[i][i] * amps_ddm6[i].norm2()
+        for j in range(i + 1, 24):
+            ddm_mhv6 += 2 * C6[i][j] * (amps_ddm6[i].r * amps_ddm6[j].r + amps_ddm6[i].i * amps_ddm6[j].i)
+    assert ddm_mhv6 == Fraction(81 * 8) * (mp_lead + Fraction(2, 9) * mp_sub), "Mangano-Parke App. D mismatch"
+
+    # Check 3-matching DDM subleading contraction in Mobius coordinates against mp_sub!
+    def _two_hC(k, i, j):
+        zk, zi, zj = Z6[k], Z6[i], Z6[j]
+        q2_r = zi.norm2() + zj.norm2() - (zj - zi).norm2()
+        q_i = zi.i * zj.r - zi.r * zj.i
+        P2 = (zk - Qi(1)).norm2() * q2_r
+        Q_raw = zk.i * q_i
+        J2 = 2 * (zk.norm2() - 1) * q_i
+        U = -zk.r * (zj - zi).norm2()
+        V = zk.i * (zj.norm2() - zi.norm2())
+        return Qi(U * P2 + 8 * Q_raw * Q_raw - V * J2, U * J2 + V * P2)
+    tC1, tC2, tC3 = _two_hC(2, 3, 4), _two_hC(3, 2, 4), _two_hC(4, 2, 3)
+    m1_6 = (Z6[2] - Z6[1]) * (Z6[4] - Z6[3])
+    m2_6 = (Z6[3] - Z6[1]) * (Z6[4] - Z6[2])
+    sub_poly6 = (m2_6.norm2() * tC1.r + m1_6.norm2() * tC2.r
+                 + ((m1_6.conj() * m2_6) * (tC3 - tC2 - tC1.conj())).r)
+    Delta2_6 = Fraction(1)
+    for i in range(5):
+        for j in range(i + 1, 5):
+            Delta2_6 *= (Z6[j] - Z6[i]).norm2()
+    # Convert Mobius-frame sub_poly6 back to original spinor normalisation via
+    # prod_{i=0..4} <i 5>^2 / (<0 1>^2 * <1 5>^2)^... actually scale factor between PT_z and _pt6:
+    pt_scale = (_pt6((1, 2, 3, 4, 5, 6)) * (Z6[1] * (Z6[2] - Z6[1]) * (Z6[3] - Z6[2]) * (Z6[4] - Z6[3]))).norm2()
+    assert Fraction(24) * sub_poly6 / Delta2_6 * pt_scale == Fraction(2) * mp_sub, "3-matching DDM subleading mismatch"
+    print("  Mangano-Parke (1991, App. D) & 3-matching DDM subleading MHV_6 identity: PASS (exact diff = 0)")
+
     s6_bg = full_sn_qi(6, pt6, C6, perms6)
     s6_slp = eval_slp_fraction(ops6, ret6, pt6["env"])
     assert s6_slp == s6_bg, "n6.slp exact Q[i] mismatch!"

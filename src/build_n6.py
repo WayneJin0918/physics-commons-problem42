@@ -1,13 +1,15 @@
-"""Exact 2,150-operation straight-line program generator for S_6 (gg -> gggg) in SU(3) QCD.
+"""Exact 2,227-operation straight-line program generator for S_6 (gg -> gggg) in SU(3) QCD.
 
-Architecture overview (all stages exact over Q and F_p[i], zero approximations):
+Architecture overview (all stages exact over Q and F_p[i], zero approximations;
+derived strictly from pre-2026-11-03 primary physics literature):
   Stage 1 (137 ops): SL(2,C) Mobius gauge (Z_0=0, Z_1=1, Z_5=inf, W_0=1), eliminating leg 4
     momenta via momentum conservation, using direct-div scaled q_i/tzeta_i coordinates (85 ops)
     and shared cs_j = Re(Z_j)(Re(Z_j)-1) + Im(Z_j)^2 for angle brackets & Mandelstams (52 ops).
-  Stage 2 (124 ops): Analytic MHV_6 via s15^4 = s01^4 * s05^4 (43 ops), zero-inversion Orbit-2
-    bipartite (B={0,1,4}, A={2,3}) Hamiltonian-path lead60 (61 ops), and symmetric distance
-    identity for D_red2 / P4 (20 ops).
-  Stage 3a (407 ops): Veronese-5 helicity-summed real symmetric 5x5 tensor S_mat across all 10
+  Stage 2 (205 ops): Analytic MHV_6 via s15^4 = s01^4 * s05^4 (43 ops), zero-inversion Orbit-2
+    bipartite (B={0,1,4}, A={2,3}) Hamiltonian-path leading 60-cycle sum (61 ops), and direct
+    3-matching DDM 5-neighbor subleading 1/N_c^2 colour contraction (101 ops; Parke-Taylor 1986,
+    Mangano-Parke 1991 Appendix D, Del Duca-Dixon-Maltoni 2000).
+  Stage 3a (403 ops): Veronese-5 helicity-summed real symmetric 5x5 tensor S_mat across all 10
     NMHV helicity pairs using exact triplet identity TC13 = (1/2)*(sum tN_g)*h_2, norm identity
     3*sum(tN_g^2) = (sum tN_g)^2 + 2*r_s^2*|h_2|^2, dab row/col-sum theorem sum_g D_{g,d} =
     sum_d D_{g,d} = -s_{234}^2, affine v_I = (W_1+1)*v_III - s_{234}*<bc>, and double zero-sum
@@ -171,7 +173,7 @@ def build_n6() -> tuple[str, int, dict[str, int]]:
 
     # === STAGE 1b: Angle brackets & Mandelstams (52 ops) ===
     g.set_stage("1b_ang_and_sm")
-    ang, ang_n2, cs_map = {}, {}, {}
+    ang, ang_n2 = {}, {}
     for i in range(5):
         ang[(i, i)] = g.c0(); ang[(i, 5)] = g.c1(); ang[(5, i)] = (g.c(-1), g.c(0))
     ang[(5, 5)] = g.c0()
@@ -180,7 +182,6 @@ def build_n6() -> tuple[str, int, dict[str, int]]:
     for j in (2, 3, 4):
         x1 = g.sub(Z[j][0], g.c(1))
         cs = g.add(g.mul(Z[j][0], x1), g.sq(Z[j][1]))
-        cs_map[j] = cs
         ang[(0, j)] = Z[j]; ang[(j, 0)] = g.cneg(Z[j])
         ang_n2[(0, j)] = ang_n2[(j, 0)] = g.add(cs, Z[j][0])
         v1 = (x1, Z[j][1])
@@ -200,7 +201,7 @@ def build_n6() -> tuple[str, int, dict[str, int]]:
             W_pair[(i, j)] = W_pair[(j, i)] = wp
             s_m[(i, j)] = s_m[(j, i)] = wp if j == 5 else g.mul(wp, ang_n2[(i, j)])
 
-    # === STAGE 2: MHV_6 (43 + 61 + 20 = 124 ops) ===
+    # === STAGE 2: MHV_6 (leading 60-cycle + 3-matching DDM subleading 1/N_c^2) ===
     g.set_stage("2a_sum_s4")
     s01_4 = g.sq(g.sq(s_m[(0, 1)]))
     s05_4 = g.sq(g.sq(s_m[(0, 5)]))
@@ -241,15 +242,46 @@ def build_n6() -> tuple[str, int, dict[str, int]]:
     ])
     Delta2_div4 = g.mul(g.mul(P0, P1), E01R)
 
-    g.set_stage("2c_Dred2_final")
-    ys = [Z[k][1] for k in (2, 3, 4)]; cs = [cs_map[k] for k in (2, 3, 4)]
-    cof0 = g.sub(g.mul(ys[1], cs[2]), g.mul(ys[2], cs[1]))
-    cof1 = g.sub(g.mul(ys[2], cs[0]), g.mul(ys[0], cs[2]))
-    cy0 = g.mul(cof0, ys[0]); cy1 = g.mul(cof1, ys[1])
-    cy2 = g.neg(g.add(cy0, cy1))
-    t0 = g.div(cy0, B4); t1 = g.div(cy1, A4)
-    D_red2_over_P4 = g.neg(g.add(g.mul(cy2, g.add(t0, t1)), g.mul(g.mul(t0, t1), RA)))
-    psi_mhv_s = g.div(g.add(g.scale(num_div4, 3), g.scale(D_red2_over_P4, 64)), Delta2_div4)
+    g.set_stage("2c_ddm_sub_final")
+    # Subleading 1/N_c^2 MHV_6 colour contraction from Del Duca-Dixon-Maltoni (2000) /
+    # Mangano-Parke (1991, Appendix D) and Parke-Taylor (1986):
+    # Each row of the 24x24 DDM subleading matrix B = C_6(N_c)/[N_c^2(N_c^2-1)] - N_c^2 A_lead
+    # has 5 nonzero entries (+24), whose Parke-Taylor row sum collapses by partial fractions to
+    # Q(a,b,c,d) = -Z_a / (Z_c Z_d (Z_a - Z_c)(Z_a - Z_d)(Z_b - Z_d)). Grouping the 24 DDM
+    # orderings into the 3 perfect matchings (1,k | i,j) of {1,2,3,4} yields:
+    #   Delta_2 * (A_PT^dagger B A_PT) = 24 * [ |m2|^2 Re(tC1) + |m1|^2 Re(tC2)
+    #                                         + Re(conj(m1)*m2 * (tC3 - tC2 - conj(tC1))) ],
+    # with m1 = <12><34>, m2 = <13><24>, and per-matching bilinear form tC_k = 2*hC_k.
+    def _ddm_matching_2hC(zk, nk, n1k, zi, ni, zj, nj, nij, sum_nij=None):
+        s_ij = sum_nij if sum_nij is not None else g.add(ni, nj)
+        q2_r = g.sub(s_ij, nij)
+        q_i = g.sub(g.mul(zi[1], zj[0]), g.mul(zi[0], zj[1]))
+        P2 = g.mul(n1k, q2_r)
+        Q_raw = g.mul(zk[1], q_i)
+        I_v = g.mul(g.sub(nk, g.c(1)), q_i)
+        J2 = norm_val(g, g.scale(I_v, 2))
+        U = g.neg(g.mul(zk[0], nij))
+        V = g.mul(zk[1], g.sub(nj, ni))
+        re = g.sub(g.add(g.mul(U, P2), g.scale(g.sq(Q_raw), 8)), g.mul(V, J2))
+        im = g.add(g.mul(U, J2), g.mul(V, P2))
+        return (re, im)
+
+    tC1 = _ddm_matching_2hC(Z[2], A0, A1, Z[3], B0, Z[4], E1, B4)
+    tC2 = _ddm_matching_2hC(Z[3], B0, B1, Z[2], A0, Z[4], E1, A4)
+    tC3 = _ddm_matching_2hC(Z[4], E1, E0, Z[2], A0, Z[3], B0, RA, sum_nij=S0)
+
+    m1_c = g.cmul(ang[(1, 2)], ang[(3, 4)])
+    m2_c = g.cmul(ang[(1, 3)], ang[(2, 4)])
+    mf3_c = g.cmul(g.conj(m1_c), m2_c)
+    m1_n2 = g.mul(A1, B4)
+    m2_n2 = g.mul(B1, A4)
+    diff_tC = g.csub(g.csub(tC3, tC2), g.conj(tC1))
+    sub_poly = g.add(
+        g.add(g.mul(m2_n2, tC1[0]), g.mul(m1_n2, tC2[0])),
+        g.sub(g.mul(mf3_c[0], diff_tC[0]), g.mul(mf3_c[1], diff_tC[1])),
+    )
+    sub_over_P4 = g.div(sub_poly, P4)
+    psi_mhv_s = g.div(g.add(g.scale(num_div4, 3), g.scale(sub_over_P4, 4)), Delta2_div4)
     MHV6_scaled = g.mul(sum_s4, psi_mhv_s)
 
     # === STAGE 3a: Veronese-5 Helicity Tensor S_mat (407 ops) ===
